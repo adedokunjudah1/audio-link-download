@@ -1,0 +1,43 @@
+name: Attach APK to release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v1.3.0"
+        required: true
+      apk_url:
+        description: "Direct link to the APK file"
+        required: true
+      sha256:
+        description: "SHA-256 of the APK (optional check)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    name: Attach the APK to the release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the APK
+        env:
+          TAG: ${{ inputs.tag }}
+          APK_URL: ${{ inputs.apk_url }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          curl -fL --retry 3 -o "AudioLink-$TAG.apk" "$APK_URL"
+          ls -lh "AudioLink-$TAG.apk"
+          if [ -n "$SHA256" ]; then
+            echo "$SHA256  AudioLink-$TAG.apk" | sha256sum -c -
+          fi
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Audio Link $TAG" --notes "Install this APK on both phones. The download needs no account."
+          gh release upload "$TAG" "AudioLink-$TAG.apk" -R "$GITHUB_REPOSITORY" --clobber
